@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather & Style</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --navy: #1b365d;
+            --hydrangea-blue: #93aed2;
+            --hydrangea-soft: #e7eff9;
+            --slate: #708090;
+            --cream: #fdf5e6;
+            --sea-salt: #f8f9fa;
+            --anchor-gray: #333333;
+        }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: repeating-linear-gradient(45deg, #ffffff, #ffffff 40px, var(--hydrangea-soft) 40px, var(--hydrangea-soft) 80px);
+            color: var(--anchor-gray);
+            text-align: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 0;
+            box-shadow: 0 15px 35px rgba(27, 54, 93, 0.1);
+            border: 1px solid #ddd;
+            border-top: 12px solid var(--navy);
+            max-width: 500px;
+            width: 100%;
+            position: relative;
+        }
+        .container::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 6px;
+            background: repeating-linear-gradient(90deg, var(--navy), var(--navy) 20px, white 20px, white 40px);
+        }
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.5rem;
+            color: var(--navy);
+            margin-bottom: 0.25rem;
+            letter-spacing: -0.5px;
+        }
+        .subtitle {
+            font-size: 0.85rem;
+            color: var(--hydrangea-blue);
+            margin-bottom: 2rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 600;
+        }
+        
+        .section-header {
+            background: var(--sea-salt);
+            padding: 15px 20px;
+            border: 1px solid #ddd;
+            margin-top: 10px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+            font-family: 'Playfair Display', serif;
+            font-weight: bold;
+            color: var(--navy);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .section-header:hover { background: var(--hydrangea-soft); }
+        .section-header.active { background: var(--hydrangea-soft); }
+        .section-content { display: none; padding: 20px; border: 1px solid #ddd; border-top: none; background: white; text-align: center; }
+        .section-content.active { display: block; }
+        .arrow { transition: transform 0.3s; }
+        .section-header.active .arrow { transform: rotate(180deg); }
+
+        .weather-search { margin-top: 1rem; display: flex; gap: 0; margin-bottom: 0.5rem; }
+        input { flex: 1; padding: 12px; border: 1px solid #ccc; border-right: none; outline: none; font-family: inherit; font-size: 0.85rem; }
+        button { padding: 12px 20px; font-size: 0.8rem; color: white; background: var(--navy); border: 1px solid var(--navy); cursor: pointer; transition: all 0.2s; font-weight: 600; text-transform: uppercase; }
+        button:hover { background: var(--hydrangea-blue); }
+        
+        .weather-card { background: var(--sea-salt); padding: 1.5rem; margin-top: 1rem; border: 1px solid #eee; }
+        .weather-card h2 { font-family: 'Playfair Display', serif; margin: 0; font-size: 1.5rem; color: var(--navy); }
+        .main-temp { font-size: 3rem; font-weight: 700; color: var(--anchor-gray); font-family: 'Playfair Display', serif; margin: 5px 0; }
+        
+        .section-label { font-size: 0.7rem; font-weight: bold; color: var(--navy); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; display: block; }
+        .cal-btn { background: white !important; color: var(--navy) !important; border: 1px solid var(--navy) !important; border-radius: 0 !important; text-transform: uppercase !important; font-size: 0.6rem !important; }
+        .cal-btn:hover { background: var(--hydrangea-soft) !important; }
+
+        #toast {
+            visibility: hidden;
+            min-width: 200px;
+            background-color: var(--navy);
+            color: #fff;
+            text-align: center;
+            padding: 12px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        #toast.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+        /* Reward Modal Styles */
+        #rewardModal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            backdrop-filter: blur(3px);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 2.5rem;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            border-top: 10px solid var(--navy);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        /* Glass styles */
+        .glass-container {
+            width: 24px;
+            height: 36px;
+            border: 2px solid var(--hydrangea-blue);
+            border-top: 1px solid rgba(147, 174, 210, 0.3);
+            border-radius: 2px 2px 6px 6px;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: inset 0 0 5px rgba(255,255,255,0.5);
+            transition: transform 0.2s;
+        }
+        .glass-container:hover {
+            transform: translateY(-2px);
+        }
+        .glass-water {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0;
+            background: linear-gradient(to top, var(--hydrangea-blue), #b0c4de);
+            transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-shine {
+            position: absolute;
+            top: 0;
+            right: 4px;
+            width: 4px;
+            height: 80%;
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 2px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="toast">Recorded</div>
+
+    <!-- Reward Modal -->
+    <div id="rewardModal">
+        <div class="modal-content">
+            <div class="section-label" style="margin-bottom: 10px;">Goal Reached!</div>
+            <h2 style="font-family: 'Playfair Display', serif; color: var(--navy); margin-bottom: 15px;">Treat Yourself</h2>
+            <p id="rewardText" style="font-size: 1rem; line-height: 1.5; color: var(--anchor-gray); margin-bottom: 25px;"></p>
+            <button class="cal-btn" style="width: 100%; padding: 12px;" onclick="document.getElementById('rewardModal').style.display='none'">I deserve it!</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div style="font-size: 0.7rem; color: var(--hydrangea-blue); text-transform: uppercase; letter-spacing: 3px; font-weight: 600; margin-bottom: 5px;">Welcome!</div>
+        <h1 id="greeting">Hello, World</h1>
+        <div class="subtitle">Daily Support</div>
+
+        <!-- Affirmations Section -->
+        <div class="section-header" onclick="toggleSection('affirmationSection')">
+            <span>Daily Affirmations</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="affirmationSection" class="section-content">
+            <div id="affirmationText" style="font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--navy); line-height: 1.4; margin-bottom: 20px;">Setting your morning intention...</div>
+            <div style="display: flex; gap: 8px; justify-content: center;">
+                <button id="likeAffirmBtn" class="cal-btn" style="padding: 5px 12px;">Keep these coming</button>
+                <button id="dislikeAffirmBtn" class="cal-btn" style="padding: 5px 12px;">Try something else</button>
+            </div>
+        </div>
+
+        <!-- To-Do List Section -->
+        <div class="section-header" onclick="toggleSection('todoSection')">
+            <span>To-Do List</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="todoSection" class="section-content">
+            <div style="display: flex; gap: 0; margin-bottom: 15px;">
+                <input type="text" id="todoInput" placeholder="Add a new task..." style="flex: 1; padding: 10px; font-size: 0.8rem; border: 1px solid #eee;">
+                <button id="addTodoBtn" style="padding: 10px 15px;">Add</button>
+            </div>
+            <div id="todoList" style="text-align: left; max-height: 300px; overflow-y: auto;">
+                <!-- Tasks will appear here -->
+            </div>
+        </div>
+
+        <!-- Weather Section -->
+        <div class="section-header" onclick="toggleSection('weatherSection')">
+            <span>Weather & Style</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="weatherSection" class="section-content">
+            <div class="weather-search">
+                <input type="text" id="cityInput" placeholder="Search City State or Zip">
+                <button id="searchBtn" style="padding: 10px 15px;">Search</button>
+            </div>
+            
+            <div id="favoritesSection" style="margin-bottom: 1rem; display: none;">
+                <div id="favoritesList" style="display: flex; flex-wrap: wrap; gap: 5px; justify-content: center;"></div>
+            </div>
+
+            <div id="weatherCard" class="weather-card" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h2 id="cityName">City Name</h2>
+                    <button id="saveFavBtn" style="padding: 4px 8px; font-size: 0.55rem; background: transparent; color: var(--navy); border: 1px solid var(--navy);">Save Favorite</button>
+                </div>
+                <div id="countryName" style="font-size: 0.7rem; text-transform: uppercase; color: var(--hydrangea-blue); margin-bottom: 5px;"></div>
+                <div class="main-temp" id="temp">--&deg;F</div>
+                <div style="font-size: 0.75rem; font-weight: bold; margin-bottom: 10px;">
+                    H: <span id="tempMax">--</span>&deg; L: <span id="tempMin">--</span>&deg; | Feels: <span id="feelsLike">--</span>&deg;
+                </div>
+
+                <div id="tanningSection" style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; display: none; text-align: left;">
+                    <span class="section-label">Tanning Forecast (10am-2pm)</span>
+                    <div id="tanningText" style="font-size: 0.8rem; line-height: 1.4; color: var(--navy);">--</div>
+                </div>
+                
+                <div id="recommendationBox" style="text-align: left; background: white; padding: 15px; border-left: 4px solid var(--hydrangea-blue); margin-top: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <span class="section-label">AI Suggestion</span>
+                        <select id="genderSelect" style="font-size: 0.65rem; padding: 2px 5px; font-family: inherit;">
+                            <option value="women" selected>Women</option>
+                            <option value="unisex">Unisex</option>
+                            <option value="men">Men</option>
+                        </select>
+                    </div>
+                    <div id="clothingText" style="font-size: 0.85rem; line-height: 1.5; color: #444;">Search to see suggestions...</div>
+                    
+                    <div id="actualOutfitSection" style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; display: none;">
+                        <span class="section-label">Log My Style</span>
+                        <input type="text" id="actualOutfitInput" placeholder="What did you wear?" style="width: 100%; padding: 10px; font-size: 0.75rem; border: 1px solid #eee; box-sizing: border-box; margin-bottom: 10px;">
+                        
+                        <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+                            <button id="feelCold" class="cal-btn feel-btn" style="flex: 1;" onclick="selectFeeling('cold')">Cold</button>
+                            <button id="feelPerfect" class="cal-btn feel-btn" style="flex: 1; border: 2px solid var(--navy) !important; background: var(--hydrangea-soft);" onclick="selectFeeling('perfect')">Just Right</button>
+                            <button id="feelHot" class="cal-btn feel-btn" style="flex: 1;" onclick="selectFeeling('hot')">Hot</button>
+                        </div>
+                        
+                        <button id="recordOutfitBtn" style="width: 100%; padding: 12px; font-size: 0.7rem; font-weight: bold;">Record Outfit & Preference</button>
+                    </div>
+
+                    <div id="calibrationSection" style="display: none;">
+                        <!-- Hidden but kept for logic compatibility if needed -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hydration Section -->
+        <div class="section-header" onclick="toggleSection('hydrationSection')">
+            <span>Hydration</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="hydrationSection" class="section-content">
+            <div class="section-label">Daily Hydration Goal</div>
+            <div style="font-size: 2.5rem; font-family: 'Playfair Display', serif; color: var(--navy); margin-bottom: 5px;">
+                <span id="waterCount">0</span> <span style="font-size: 1rem; color: var(--slate);">/ 16 Glasses</span>
+            </div>
+            <div id="waterFeedback" style="font-size: 0.85rem; font-weight: 600; color: var(--hydrangea-blue); text-transform: uppercase; margin-bottom: 15px; min-height: 1.2em;"></div>
+            <div id="waterIcons" style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; max-width: 300px; margin-left: auto; margin-right: auto;">
+                <!-- Icons will be generated -->
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: center;">
+                <button onclick="updateWater(-1)" class="cal-btn" style="padding: 10px 20px;">- Remove</button>
+                <button onclick="updateWater(1)" class="cal-btn" style="padding: 10px 20px; background: var(--hydrangea-soft) !important;">+ Add Glass</button>
+            </div>
+        </div>
+
+        <!-- Midday Refresh Section -->
+        <div class="section-header" onclick="toggleSection('slumpSection')">
+            <span>Midday Refresh</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="slumpSection" class="section-content">
+            <div id="slumpBoost" style="font-family: 'Montserrat', sans-serif; font-size: 0.9rem; line-height: 1.6; color: var(--anchor-gray); margin-bottom: 20px;">
+                Feeling that afternoon tide go out? Get a quick boost to power through.
+            </div>
+            <button id="getBoostBtn" class="cal-btn" style="padding: 8px 20px; font-size: 0.7rem;">Refresh My Energy</button>
+        </div>
+
+        <!-- Dinner Ideas Section -->
+        <div class="section-header" onclick="toggleSection('dinnerSection')">
+            <span>Dinner Ideas</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="dinnerSection" class="section-content">
+            <div id="recipeDisplay" style="margin-bottom: 20px;">
+                <h3 id="recipeName" style="font-family: 'Playfair Display', serif; color: var(--navy); margin-bottom: 5px; font-size: 1.2rem;">Looking for inspiration...</h3>
+                <div id="recipeDesc" style="font-size: 0.8rem; line-height: 1.5; color: var(--anchor-gray); margin-bottom: 10px; max-width: 400px; margin-left: auto; margin-right: auto;">Explore budget-friendly meals for the family.</div>
+                <div id="recipeCost" style="font-size: 0.7rem; color: var(--hydrangea-blue); text-transform: uppercase; margin-bottom: 15px; font-weight: 600; letter-spacing: 1px;">Budget Friendly</div>
+                <a id="recipeLink" href="#" target="_blank" class="cal-btn" style="display: inline-block; text-decoration: none; padding: 10px 20px; margin-bottom: 10px; font-size: 0.75rem;">View Recipe</a>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 20px;">
+                <button id="backRecipeBtn" class="cal-btn" style="padding: 5px 12px; font-size: 0.65rem; display: none;">Wait, go back</button>
+                <button id="markCookedBtn" class="cal-btn" style="padding: 5px 12px; font-size: 0.65rem;">Mark as Cooked</button>
+                <button id="saveLaterBtn" class="cal-btn" style="padding: 5px 12px; font-size: 0.65rem;">Save for Later</button>
+                <button id="nextRecipeBtn" class="cal-btn" style="padding: 5px 12px; font-size: 0.65rem;">Eh, next</button>
+            </div>
+            
+            <div id="savedRecipesSection" style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; display: none;">
+                <span class="section-label">Saved for Later</span>
+                <div id="savedList" style="display: flex; flex-wrap: wrap; gap: 5px; justify-content: center;"></div>
+            </div>
+
+            <div id="cookedHistorySection" style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; display: none;">
+                <span class="section-label">Recently Cooked</span>
+                <div id="cookedList" style="display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; opacity: 0.8;"></div>
+            </div>
+        </div>
+
+        <!-- Me Time Section -->
+        <div class="section-header" onclick="toggleSection('meTimeSection')">
+            <span>Me Time</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="meTimeSection" class="section-content" style="padding: 0;">
+            <!-- Sub-Tabs Navigation -->
+            <div style="display: flex; background: var(--sea-salt); border-bottom: 1px solid #eee;">
+                <div class="me-tab active-me-tab" onclick="showMeTab('journalTab', this)" style="flex: 1; padding: 12px; font-size: 0.65rem; font-weight: bold; cursor: pointer; text-transform: uppercase; border-right: 1px solid #eee;">Journaling</div>
+                <div class="me-tab" onclick="showMeTab('readingTab', this)" style="flex: 1; padding: 12px; font-size: 0.65rem; font-weight: bold; cursor: pointer; text-transform: uppercase; border-right: 1px solid #eee;">Reading</div>
+                <div class="me-tab" onclick="showMeTab('selfCareTab', this)" style="flex: 1; padding: 12px; font-size: 0.65rem; font-weight: bold; cursor: pointer; text-transform: uppercase;">Self Care</div>
+            </div>
+
+            <!-- Journaling Tab -->
+            <div id="journalTab" class="me-content" style="padding: 20px; display: block;">
+                <div style="margin-bottom: 15px;">
+                    <div id="timerDisplay" style="font-family: 'Playfair Display', serif; font-size: 2.5rem; color: var(--navy); margin-bottom: 5px;">20:00</div>
+                    <div style="display: flex; gap: 5px; justify-content: center;">
+                        <button id="startTimerBtn" class="cal-btn" style="padding: 5px 15px;">Start Timer</button>
+                        <button id="resetTimerBtn" class="cal-btn" style="padding: 5px 15px;">Reset</button>
+                    </div>
+                </div>
+                <textarea id="journalInput" placeholder="Write freely for 20 minutes..." style="width: 100%; height: 120px; border: 1px solid #eee; padding: 10px; font-family: inherit; font-size: 0.85rem; resize: none; box-sizing: border-box;"></textarea>
+                <button id="saveJournalBtn" class="cal-btn" style="width: 100%; margin-top: 10px; padding: 10px;">Save Entry</button>
+            </div>
+
+            <!-- Reading Tab -->
+            <div id="readingTab" class="me-content" style="padding: 20px; display: none;">
+                <div style="margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px;">
+                    <div id="readingTimerDisplay" style="font-family: 'Playfair Display', serif; font-size: 2.5rem; color: var(--navy); margin-bottom: 5px;">20:00</div>
+                    <div style="display: flex; gap: 5px; justify-content: center;">
+                        <button id="startReadingTimerBtn" class="cal-btn" style="padding: 5px 15px;">Start Timer</button>
+                        <button id="resetReadingTimerBtn" class="cal-btn" style="padding: 5px 15px;">Reset</button>
+                    </div>
+                </div>
+
+                <div class="section-label">Current Read</div>
+                <input type="text" id="bookTitle" placeholder="Book Title" style="width: 100%; padding: 8px; font-size: 0.8rem; margin-bottom: 8px; border: 1px solid #eee; box-sizing: border-box;">
+                <div style="display: flex; gap: 5px; align-items: center; margin-bottom: 15px;">
+                    <input type="number" id="currentPage" placeholder="Page" style="width: 60px; padding: 8px; font-size: 0.8rem; border: 1px solid #eee;">
+                    <span style="font-size: 0.7rem;">of</span>
+                    <input type="number" id="totalPages" placeholder="Total" style="width: 60px; padding: 8px; font-size: 0.8rem; border: 1px solid #eee;">
+                    <button id="saveReadBtn" class="cal-btn" style="flex: 1; padding: 8px;">Update</button>
+                </div>
+                <div id="readingProgress" style="font-size: 0.75rem; color: var(--slate); font-style: italic; margin-bottom: 20px;">Track your reading journey...</div>
+
+                <div id="videoContainer" style="margin-top: 20px; padding: 15px; background: var(--sea-salt); border: 1px dashed var(--hydrangea-blue); cursor: pointer;" onclick="watchVideo()">
+                    <div class="section-label" style="margin-bottom: 10px;">Reading Motivation</div>
+                    <div id="sailboatPlaceholder" style="text-align: center; padding: 15px;">
+                        <div style="width: 80px; height: 80px; margin: 0 auto 10px auto; background: var(--hydrangea-soft); border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid var(--hydrangea-blue); box-shadow: 0 4px 10px rgba(147, 174, 210, 0.2);">
+                            <span style="font-size: 3rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));">⛵</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Self Care Tab -->
+            <div id="selfCareTab" class="me-content" style="padding: 20px; display: none;">
+                <div id="careIdea" style="font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--navy); margin-bottom: 20px; line-height: 1.4;">"Take a saltwater bath or a long shower to wash away the day."</div>
+                <button id="nextCareBtn" class="cal-btn" style="padding: 8px 20px; font-size: 0.7rem; width: 100%;">Give Me Another Idea</button>
+                
+                <div style="margin-top: 20px; display: flex; flex-direction: column; align-items: center;">
+                    <div id="breathingCircle" style="width: 60px; height: 60px; background: var(--hydrangea-soft); border: 1px solid var(--hydrangea-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 6s ease-in-out;">
+                        <span id="breathingText" style="font-size: 0.5rem; color: var(--navy); text-transform: uppercase; font-weight: bold;">Inhale</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nightly Gratitude Section -->
+        <div class="section-header" onclick="toggleSection('gratitudeSection')">
+            <span>Nightly Gratitude</span>
+            <span class="arrow">▾</span>
+        </div>
+        <div id="gratitudeSection" class="section-content">
+            <div class="section-label" style="margin-bottom: 15px;">Three things I'm grateful for tonight:</div>
+            <input type="text" id="gratitude1" placeholder="1. ..." style="width: 100%; margin-bottom: 8px; border-radius: 0; padding: 10px; border: 1px solid #eee; box-sizing: border-box;">
+            <input type="text" id="gratitude2" placeholder="2. ..." style="width: 100%; margin-bottom: 8px; border-radius: 0; padding: 10px; border: 1px solid #eee; box-sizing: border-box;">
+            <input type="text" id="gratitude3" placeholder="3. ..." style="width: 100%; margin-bottom: 15px; border-radius: 0; padding: 10px; border: 1px solid #eee; box-sizing: border-box;">
+            <button id="saveGratitudeBtn" class="cal-btn" style="padding: 10px 25px; width: 100%; margin-bottom: 10px;">Record My Gratitude</button>
+            <button id="viewGratitudeLogBtn" class="cal-btn" style="padding: 8px 25px; width: 100%; border-style: dashed !important; opacity: 0.7;">View My Log</button>
+            
+            <div id="gratitudeLog" style="display: none; margin-top: 20px; text-align: left; border-top: 1px solid #eee; padding-top: 15px; max-height: 300px; overflow-y: auto;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <span class="section-label">Your Journey</span>
+                    <button onclick="document.getElementById('gratitudeLog').style.display='none'" style="background: none; border: none; color: var(--navy); cursor: pointer; font-size: 0.7rem; text-transform: uppercase; font-weight: bold;">Close</button>
+                </div>
+                <div id="logContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = "show";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        function toggleSection(sectionId) {
+            const content = document.getElementById(sectionId);
+            const header = content.previousElementSibling;
+            content.classList.toggle('active');
+            header.classList.toggle('active');
+        }
+
+        function updateGreeting() {
+            const now = new Date();
+            const hour = now.getHours();
+            const min = now.getMinutes();
+            const g = document.getElementById('greeting');
+            const isNight = hour >= 18 && (hour > 18 || min >= 30);
+            if (hour < 12) g.textContent = "Good Morning, Beautiful!";
+            else if (hour < 16) g.textContent = "Hello, Gorgeous!";
+            else if (!isNight) g.textContent = "Good Evening!";
+            else g.textContent = "Goodnight!";
+        }
+
+        const greeting = document.getElementById('greeting');
+        const cityInput = document.getElementById('cityInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const weatherCard = document.getElementById('weatherCard');
+
+        async function getWeather() {
+            const city = cityInput.value.trim().toLowerCase();
+            if (!city) return;
+            searchBtn.disabled = true;
+            searchBtn.textContent = "...";
+            try {
+                const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`);
+                const geoData = await geoRes.json();
+                if (!geoData.results) throw new Error("Not found");
+                const { latitude, longitude, name, admin1, country } = geoData.results[0];
+                const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&hourly=uv_index&temperature_unit=fahrenheit&timezone=auto`);
+                const weatherData = await weatherRes.json();
+                
+                document.getElementById('cityName').textContent = name;
+                document.getElementById('countryName').textContent = `${admin1 ? admin1 + ', ' : ''}${country}`;
+                document.getElementById('temp').textContent = `${Math.round(weatherData.current.temperature_2m)}°F`;
+                document.getElementById('tempMax').textContent = Math.round(weatherData.daily.temperature_2m_max[0]);
+                document.getElementById('tempMin').textContent = Math.round(weatherData.daily.temperature_2m_min[0]);
+                document.getElementById('feelsLike').textContent = Math.round(weatherData.current.apparent_temperature);
+                
+                // Tanning Logic (UV Index 10am - 2pm)
+                const hours = weatherData.hourly.time;
+                const uvValues = weatherData.hourly.uv_index;
+                
+                // Use the date from the first entry as 'today' for that specific location
+                const locationTodayStr = hours[0].split('T')[0];
+                
+                let uvSum = 0;
+                let uvCount = 0;
+                let maxUV = 0;
+
+                hours.forEach((time, index) => {
+                    if (time.startsWith(locationTodayStr)) {
+                        const hour = parseInt(time.split('T')[1].split(':')[0]);
+                        if (hour >= 10 && hour <= 14) {
+                            uvSum += uvValues[index];
+                            uvCount++;
+                            if (uvValues[index] > maxUV) maxUV = uvValues[index];
+                        }
+                    }
+                });
+
+                const avgUV = uvCount > 0 ? (uvSum / uvCount).toFixed(1) : 0;
+                const tanningText = document.getElementById('tanningText');
+                let advice = "";
+                if (maxUV < 3) advice = "Low UV. Good for a long walk, low burn risk.";
+                else if (maxUV < 6) advice = "Moderate UV. Sunscreen recommended if outside for 30+ mins.";
+                else if (maxUV < 8) advice = "High UV! Seek shade during midday. Wear a hat and SPF 30+.";
+                else advice = "Very High UV. Extreme caution; tanning is rapid, burn risk is very high.";
+                
+                tanningText.innerHTML = `Avg UV: <strong>${avgUV}</strong> | Max UV: <strong>${maxUV.toFixed(1)}</strong><br><span style="font-size: 0.7rem; color: var(--slate);">${advice}</span>`;
+
+                updateRecommendations(weatherData.current.apparent_temperature, name);
+                weatherCard.style.display = "block";
+                document.getElementById('calibrationSection').style.display = "block";
+                document.getElementById('actualOutfitSection').style.display = "block";
+                document.getElementById('tanningSection').style.display = "block";
+            } catch (err) { alert("Location not found."); }
+            finally { searchBtn.disabled = false; searchBtn.textContent = "Search"; }
+        }
+
+        let userOffset = parseFloat(localStorage.getItem('tempOffset')) || 0;
+        let lastApparentTemp = 0;
+        let lastCityName = "";
+        let outfitHistory = JSON.parse(localStorage.getItem('outfitHistory')) || [];
+
+        function updateRecommendations(temp, cityName) {
+            lastApparentTemp = temp;
+            lastCityName = cityName || lastCityName;
+            const gender = document.getElementById('genderSelect').value;
+            const adjustedTemp = temp + userOffset; 
+            const clothingText = document.getElementById('clothingText');
+            
+            // Check History first (within 2 degrees)
+            const historyMatch = [...outfitHistory].reverse().find(r => Math.abs(r.temp - temp) <= 2);
+            let historySnippet = "";
+            if (historyMatch) {
+                const feelLabel = historyMatch.feeling === 'perfect' ? 'Just Right' : historyMatch.feeling.charAt(0).toUpperCase() + historyMatch.feeling.slice(1);
+                historySnippet = `<div style="margin-bottom: 10px; padding: 10px; background: var(--hydrangea-soft); border: 1px solid var(--hydrangea-blue); border-radius: 4px;">
+                    <span style="font-size: 0.65rem; font-weight: bold; color: var(--navy); display: block; margin-bottom: 4px;">YOUR STYLE HISTORY</span>
+                    You wore: <strong>${historyMatch.outfit}</strong> <span style="font-size: 0.65rem; color: var(--slate); font-weight: normal;">(Felt ${feelLabel})</span>
+                </div>`;
+            }
+
+            let rec = "";
+            if (adjustedTemp < 32) rec = "Heavy winter coat, gloves, and a scarf. Wear heavy thermal pants. " + (gender === 'women' ? "Thermal leggings under jeans." : "Heavy work pants.");
+            else if (adjustedTemp < 50) rec = "Heavy jacket or parka. Wear jeans or cords. " + (gender === 'women' ? "Thick leggings or wool trousers." : "Jeans or chinos.");
+            else if (adjustedTemp < 65) rec = "Light jacket or windbreaker. Wear full-length pants. " + (gender === 'women' ? "Denim jeans or slacks." : "Chinos or light jeans.");
+            else if (adjustedTemp < 75) rec = "Long sleeves or a light shirt. Light pants are fine. " + (gender === 'women' ? "Light trousers or midi skirt." : "Lightweight chinos.");
+            else rec = "T-shirt and shorts. Stay hydrated! " + (gender === 'women' ? "Sundress, skirt, or linen shorts." : "Athletic or cargo shorts.");
+            
+            clothingText.innerHTML = historySnippet + (historyMatch ? `<span style="opacity: 0.7; font-size: 0.75rem;">AI Alternate: ${rec}</span>` : rec);
+        }
+
+        let selectedFeeling = 'perfect';
+        window.selectFeeling = (f) => {
+            selectedFeeling = f;
+            document.querySelectorAll('.feel-btn').forEach(btn => {
+                btn.style.border = "1px solid var(--navy)";
+                btn.style.background = "white";
+            });
+            const btnId = f === 'cold' ? 'feelCold' : f === 'perfect' ? 'feelPerfect' : 'feelHot';
+            const activeBtn = document.getElementById(btnId);
+            activeBtn.style.border = "2px solid var(--navy)";
+            activeBtn.style.background = "var(--hydrangea-soft)";
+        };
+
+        window.calibrate = (feeling) => {
+            if (feeling === 'cold') userOffset -= 3;
+            if (feeling === 'hot') userOffset += 3;
+            localStorage.setItem('tempOffset', userOffset);
+            if (lastApparentTemp) updateRecommendations(lastApparentTemp);
+        };
+
+        document.getElementById('genderSelect').onchange = () => { if (lastApparentTemp) updateRecommendations(lastApparentTemp); };
+        document.getElementById('recordOutfitBtn').onclick = function() {
+            const outfitVal = document.getElementById('actualOutfitInput').value.trim();
+            if (outfitVal && lastApparentTemp) {
+                // Save Preference First
+                calibrate(selectedFeeling);
+                
+                // Save History
+                const newRecord = {
+                    temp: Math.round(lastApparentTemp),
+                    outfit: outfitVal,
+                    feeling: selectedFeeling,
+                    date: new Date().toLocaleDateString()
+                };
+                outfitHistory.push(newRecord);
+                localStorage.setItem('outfitHistory', JSON.stringify(outfitHistory));
+                
+                showToast(`Outfit & ${selectedFeeling} preference recorded`);
+                document.getElementById('actualOutfitInput').value = "";
+                updateRecommendations(lastApparentTemp);
+            } else if (!outfitVal) {
+                showToast("Please enter what you wore");
+            }
+        };
+
+        searchBtn.onclick = getWeather;
+        cityInput.onkeypress = (e) => { if (e.key === 'Enter') getWeather(); };
+
+        // Water Intake Logic
+        let dailyWater = JSON.parse(localStorage.getItem('dailyWater')) || { date: new Date().toDateString(), count: 0 };
+        // Reset if it's a new day
+        if (dailyWater.date !== new Date().toDateString()) {
+            dailyWater = { date: new Date().toDateString(), count: 0 };
+            localStorage.setItem('dailyWater', JSON.stringify(dailyWater));
+        }
+
+        window.updateWater = (val) => {
+            dailyWater.count = Math.max(0, dailyWater.count + val);
+            localStorage.setItem('dailyWater', JSON.stringify(dailyWater));
+            renderWater();
+        };
+
+        function renderWater() {
+            document.getElementById('waterCount').textContent = dailyWater.count;
+            const iconContainer = document.getElementById('waterIcons');
+            const feedback = document.getElementById('waterFeedback');
+            
+            // Dynamic feedback logic
+            if (dailyWater.count >= 16) feedback.textContent = "Hydration goal achieved! Excellent work.";
+            else if (dailyWater.count >= 8) feedback.textContent = "Way to go!";
+            else if (dailyWater.count >= 6) feedback.textContent = "Looking good! Stay hydrated.";
+            else if (dailyWater.count >= 4) feedback.textContent = "Keep going! You've got this.";
+            else feedback.textContent = "";
+
+            iconContainer.innerHTML = '';
+            for (let i = 0; i < 16; i++) {
+                const glass = document.createElement('div');
+                glass.className = 'glass-container';
+                glass.onclick = () => {
+                    const newCount = i + 1;
+                    // If clicking already filled last glass, toggle off
+                    if (dailyWater.count === newCount) {
+                        updateWater(-1);
+                    } else {
+                        dailyWater.count = newCount;
+                        localStorage.setItem('dailyWater', JSON.stringify(dailyWater));
+                        renderWater();
+                        if (dailyWater.count === 16) {
+                            showToast("Goal Reached!");
+                        }
+                    }
+                };
+
+                const water = document.createElement('div');
+                water.className = 'glass-water';
+                water.style.height = i < dailyWater.count ? "100%" : "0";
+                
+                const shine = document.createElement('div');
+                shine.className = 'glass-shine';
+                
+                glass.appendChild(water);
+                glass.appendChild(shine);
+                iconContainer.appendChild(glass);
+            }
+        }
+
+        let favorites = JSON.parse(localStorage.getItem('weatherFavorites')) || [];
+        function renderFavorites() {
+            const list = document.getElementById('favoritesList');
+            list.innerHTML = '';
+            if (favorites.length > 0) {
+                favorites.forEach(fav => {
+                    const btn = document.createElement('button');
+                    btn.textContent = fav;
+                    btn.style.cssText = "padding: 4px 10px; font-size: 0.6rem; background: var(--hydrangea-soft); color: var(--navy); border: 1px solid var(--hydrangea-blue); margin: 2px;";
+                    btn.onclick = () => { cityInput.value = fav; getWeather(); };
+                    list.appendChild(btn);
+                });
+                document.getElementById('favoritesSection').style.display = 'block';
+            }
+        }
+        document.getElementById('saveFavBtn').onclick = function() {
+            const cityName = document.getElementById('cityName').textContent;
+            if (cityName && !favorites.includes(cityName)) {
+                favorites.push(cityName);
+                localStorage.setItem('weatherFavorites', JSON.stringify(favorites));
+                renderFavorites();
+                showToast("Location Saved");
+            }
+        };
+
+        const affirmationPool = {
+            inspiring: ["You are capable of achieving great things today.", "Your potential is limitless.", "Believe in yourself and all that you are.", "You are making a difference, even when it doesn't feel like it.", "Your hard work and dedication will pay off."],
+            gentle: ["You are worthy of love and respect.", "Be kind to yourself today.", "It's okay to take things one step at a time.", "You are enough, exactly as you are.", "Allow yourself to breathe and just be."],
+            action: ["Take a small step towards your goals today.", "You have the power to create the life you want.", "Focus on what you can control and let go of the rest.", "Today is a new opportunity to start fresh.", "Your actions today shape your tomorrow."]
+        };
+        let likedCats = JSON.parse(localStorage.getItem('likedAffirmCats')) || ['inspiring', 'gentle', 'action'];
+        function getDailyAffirmation() {
+            const availableCats = likedCats.length > 0 ? likedCats : ['inspiring', 'gentle', 'action'];
+            const cat = availableCats[Math.floor(Math.random() * availableCats.length)];
+            const pool = affirmationPool[cat];
+            const affirmation = pool[Math.floor(Math.random() * pool.length)];
+            document.getElementById('affirmationText').textContent = affirmation;
+            document.getElementById('affirmationText').dataset.category = cat;
+        }
+        document.getElementById('likeAffirmBtn').onclick = function() {
+            const currentCat = document.getElementById('affirmationText').dataset.category;
+            if (!likedCats.includes(currentCat)) { likedCats.push(currentCat); localStorage.setItem('likedAffirmCats', JSON.stringify(likedCats)); }
+            showToast("Preference Saved");
+        };
+        document.getElementById('dislikeAffirmBtn').onclick = function() {
+            const currentCat = document.getElementById('affirmationText').dataset.category;
+            likedCats = likedCats.filter(c => c !== currentCat);
+            localStorage.setItem('likedAffirmCats', JSON.stringify(likedCats));
+            getDailyAffirmation();
+            showToast("Showing something else");
+        };
+
+        // Mid-Day Slump Logic
+        const boosts = [
+            "Take a 5-minute 'Ocean Breather': Inhale for 4, hold for 4, exhale for 8.",
+            "Hydrate like the high tide! Grab a cold glass of water with lemon.",
+            "Stretch your limbs. Reach for the sky like a lighthouse.",
+            "The sun is still high. You have plenty of time to reach your harbor today.",
+            "Try a handful of almonds or a piece of fruit for stable afternoon energy.",
+            "Step outside for one minute. Let the fresh air clear the fog."
+        ];
+        document.getElementById('getBoostBtn').onclick = function() {
+            const current = document.getElementById('slumpBoost').textContent;
+            let next = current;
+            while (next === current) { next = boosts[Math.floor(Math.random() * boosts.length)]; }
+            document.getElementById('slumpBoost').textContent = next;
+            showToast("Energy Refreshed");
+        };
+
+        // Nightly Gratitude Logic
+        let gratitudeLogData = JSON.parse(localStorage.getItem('gratitudeLogData')) || [];
+
+        // Me Time Logic
+        const selfCareIdeas = [
+            "Do a hydrating face mask.",
+            "Have a relaxing glass of wine.",
+            "Take a long, hot bubble bath.",
+            "Light your favorite scented candle.",
+            "Put on your most comfortable pajamas.",
+            "Watch a comfort movie or show.",
+            "Listen to a podcast or an audiobook.",
+            "Do a digital detox for one hour.",
+            "Order your favorite takeout for dinner.",
+            "Spend 10 minutes stretching your body."
+        ];
+
+        let careIndex = 0;
+        document.getElementById('nextCareBtn').onclick = () => {
+            careIndex = (careIndex + 1) % selfCareIdeas.length;
+            document.getElementById('careIdea').textContent = `"${selfCareIdeas[careIndex]}"`;
+        };
+
+        // Tab Switching Logic
+        window.showMeTab = (tabId, element) => {
+            document.querySelectorAll('.me-content').forEach(c => c.style.display = 'none');
+            document.querySelectorAll('.me-tab').forEach(t => {
+                t.style.background = 'transparent';
+                t.style.borderBottom = 'none';
+            });
+            document.getElementById(tabId).style.display = 'block';
+            element.style.background = 'white';
+            element.style.borderBottom = '2px solid var(--navy)';
+        };
+
+        // Timer Logic
+        let timerSeconds = 1200; // 20 minutes
+        let timerInterval = null;
+
+        function watchVideo() {
+            window.open("https://www.youtube.com/watch?v=Uu8wUhegJnE", "_blank");
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(timerSeconds / 60);
+            const s = timerSeconds % 60;
+            document.getElementById('timerDisplay').textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        document.getElementById('startTimerBtn').onclick = function() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                this.textContent = "Start Timer";
+            } else {
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        updateTimerDisplay();
+                    } else {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        document.getElementById('startTimerBtn').textContent = "Start Timer";
+                        showToast("Journaling complete!");
+                    }
+                }, 1000);
+                this.textContent = "Pause Timer";
+            }
+        };
+
+        document.getElementById('resetTimerBtn').onclick = function() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = 1200;
+            updateTimerDisplay();
+            document.getElementById('startTimerBtn').textContent = "Start Timer";
+        };
+
+        // Reading Timer Logic
+        let readingTimerSeconds = 1200; // 20 minutes
+        let readingTimerInterval = null;
+
+        function updateReadingTimerDisplay() {
+            const m = Math.floor(readingTimerSeconds / 60);
+            const s = readingTimerSeconds % 60;
+            document.getElementById('readingTimerDisplay').textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        document.getElementById('startReadingTimerBtn').onclick = function() {
+            if (readingTimerInterval) {
+                clearInterval(readingTimerInterval);
+                readingTimerInterval = null;
+                this.textContent = "Start Timer";
+            } else {
+                readingTimerInterval = setInterval(() => {
+                    if (readingTimerSeconds > 0) {
+                        readingTimerSeconds--;
+                        updateReadingTimerDisplay();
+                    } else {
+                        clearInterval(readingTimerInterval);
+                        readingTimerInterval = null;
+                        document.getElementById('startReadingTimerBtn').textContent = "Start Timer";
+                        showToast("Reading session complete!");
+                    }
+                }, 1000);
+                this.textContent = "Pause Timer";
+            }
+        };
+
+        document.getElementById('resetReadingTimerBtn').onclick = function() {
+            clearInterval(readingTimerInterval);
+            readingTimerInterval = null;
+            readingTimerSeconds = 1200;
+            updateReadingTimerDisplay();
+            document.getElementById('startReadingTimerBtn').textContent = "Start Timer";
+        };
+
+        // Reading Logic
+        let currentRead = JSON.parse(localStorage.getItem('currentRead')) || { title: "", current: 0, total: 0 };
+        function updateReadDisplay() {
+            const progress = currentRead.total > 0 ? Math.round((currentRead.current / currentRead.total) * 100) : 0;
+            document.getElementById('readingProgress').textContent = currentRead.title ? `Reading "${currentRead.title}" - ${progress}% complete` : "Start a new book to track your progress!";
+        }
+        document.getElementById('saveReadBtn').onclick = function() {
+            currentRead.title = document.getElementById('bookTitle').value.trim();
+            currentRead.current = parseInt(document.getElementById('currentPage').value) || 0;
+            currentRead.total = parseInt(document.getElementById('totalPages').value) || 0;
+            localStorage.setItem('currentRead', JSON.stringify(currentRead));
+            updateReadDisplay();
+            showToast("Reading Progress Saved");
+        };
+
+        // Breathing Circle Animation
+        function initBreathing() {
+            const circle = document.getElementById('breathingCircle');
+            const text = document.getElementById('breathingText');
+            if (!circle || !text) return;
+
+            // Set initial transition time to match the cycle
+            circle.style.transition = "transform 5s ease-in-out, background 5s ease-in-out";
+            
+            let breatheIn = false; // We'll toggle this immediately
+
+            function doBreath() {
+                breatheIn = !breatheIn;
+                if (breatheIn) {
+                    circle.style.transform = "scale(1.6)";
+                    circle.style.background = "white";
+                    text.textContent = "Inhale";
+                } else {
+                    circle.style.transform = "scale(1.0)";
+                    circle.style.background = "var(--hydrangea-soft)";
+                    text.textContent = "Exhale";
+                }
+            }
+
+            doBreath(); // Start immediately
+            setInterval(doBreath, 5000); // Toggle every 5 seconds
+        }
+
+        // Call initialization
+        initBreathing();
+
+        function renderGratitudeLog() {
+            const logContent = document.getElementById('logContent');
+            logContent.innerHTML = '';
+            
+            if (gratitudeLogData.length === 0) {
+                logContent.innerHTML = '<p style="font-size: 0.75rem; text-align: center; color: #888;">No entries recorded yet.</p>';
+                return;
+            }
+
+            // Grouping and displaying in reverse order (newest first)
+            [...gratitudeLogData].reverse().forEach(entry => {
+                const entryDiv = document.createElement('div');
+                entryDiv.style.marginBottom = "20px";
+                entryDiv.style.borderLeft = "2px solid var(--hydrangea-soft)";
+                entryDiv.style.paddingLeft = "10px";
+                
+                const dateHeader = document.createElement('div');
+                dateHeader.textContent = entry.date;
+                dateHeader.style.fontSize = "0.7rem";
+                dateHeader.style.fontWeight = "bold";
+                dateHeader.style.color = "var(--hydrangea-blue)";
+                dateHeader.style.textTransform = "uppercase";
+                dateHeader.style.marginBottom = "8px";
+                
+                const itemsList = document.createElement('ul');
+                itemsList.style.margin = "0";
+                itemsList.style.paddingLeft = "15px";
+                itemsList.style.fontSize = "0.8rem";
+                itemsList.style.lineHeight = "1.5";
+                
+                entry.items.forEach(item => {
+                    if (item) {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        itemsList.appendChild(li);
+                    }
+                });
+
+                entryDiv.appendChild(dateHeader);
+                entryDiv.appendChild(itemsList);
+                logContent.appendChild(entryDiv);
+            });
+        }
+
+        document.getElementById('saveGratitudeBtn').onclick = function() {
+            const g1 = document.getElementById('gratitude1').value.trim();
+            const g2 = document.getElementById('gratitude2').value.trim();
+            const g3 = document.getElementById('gratitude3').value.trim();
+            
+            if (g1 || g2 || g3) {
+                const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                const newEntry = { date: today, items: [g1, g2, g3] };
+                
+                gratitudeLogData.push(newEntry);
+                localStorage.setItem('gratitudeLogData', JSON.stringify(gratitudeLogData));
+                
+                showToast("Gratitude Recorded");
+                // Clear inputs
+                document.getElementById('gratitude1').value = "";
+                document.getElementById('gratitude2').value = "";
+                document.getElementById('gratitude3').value = "";
+                
+                renderGratitudeLog();
+            } else {
+                showToast("Please enter at least one item.");
+            }
+        };
+
+        document.getElementById('viewGratitudeLogBtn').onclick = function() {
+            const logElement = document.getElementById('gratitudeLog');
+            if (logElement.style.display === 'none') {
+                renderGratitudeLog();
+                logElement.style.display = 'block';
+            } else {
+                logElement.style.display = 'none';
+            }
+        };
+
+        // Dinner Ideas Logic
+        const dinnerRecipes = [
+            { name: "Spaghetti Aglio e Olio", description: "A simple, classic Italian pasta with garlic, olive oil, and red pepper flakes.", cost: "~$5 total cost", url: "https://www.gimmesomeoven.com/spaghetti-aglio-e-olio-recipe/" },
+            { name: "Black Bean Tacos", description: "Hearty, protein-packed tacos with seasoned black beans and fresh toppings.", cost: "~$1.50 per serving", url: "https://www.loveandlemons.com/black-bean-tacos/" },
+            { name: "Red Lentil Soup", description: "A warm, comforting soup that's incredibly filling and easy on the wallet.", cost: "~$1.00 per serving", url: "https://www.allrecipes.com/recipe/159827/curried-red-lentil-soup/" },
+            { name: "Sheet Pan Sausage & Veggies", description: "Zero-cleanup dinner with colorful vegetables and savory sausage.", cost: "~$2.50 per serving", url: "https://www.budgetbytes.com/sheet-pan-roasted-kielbasa-and-veggies/" },
+            { name: "One-Pot Creamy Garlic Pasta", description: "Luxurious, creamy pasta made in a single pot for easy cleanup.", cost: "~$0.80 per serving", url: "https://www.budgetbytes.com/one-pot-creamy-garlic-pasta/" },
+            { name: "Classic Egg Fried Rice", description: "The ultimate 'clear out the fridge' meal that tastes better than takeout.", cost: "~$1.20 per serving", url: "https://www.allrecipes.com/recipe/16954/chinese-fried-rice-ii/" },
+            { name: "Roasted Chicken Thighs & Potatoes", description: "Crispy skin chicken with tender, schmaltz-roasted potatoes.", cost: "~$2.00 per serving", url: "https://www.allrecipes.com/recipe/233306/roasted-chicken-thighs-with-potatoes/" },
+            { name: "Beef & Cabbage Stir Fry", description: "A savory, low-carb meal that uses budget-friendly cabbage to bulk up the beef.", cost: "~$2.00 per serving", url: "https://www.budgetbytes.com/beef-cabbage-stir-fry/" },
+            { name: "Slow Cooker Chili", description: "Set it and forget it! A thick, hearty chili perfect for cold nights.", cost: "~$1.50 per serving", url: "https://www.allrecipes.com/recipe/13290/slow-cooker-chili-ii/" },
+            { name: "Tuna Noodle Casserole", description: "The nostalgic comfort classic with a creamy sauce and crunchy topping.", cost: "~$1.25 per serving", url: "https://www.allrecipes.com/recipe/17216/tuna-noodle-casserole-from-scratch/" }
+        ];
+
+        let recipeHistory = [];
+        let historyIndex = -1;
+        let cookedMeals = JSON.parse(localStorage.getItem('cookedMeals')) || [];
+        let savedRecipes = JSON.parse(localStorage.getItem('savedRecipes')) || [];
+
+        function renderSavedRecipes() {
+            const list = document.getElementById('savedList');
+            const section = document.getElementById('savedRecipesSection');
+            list.innerHTML = '';
+            if (savedRecipes.length > 0) {
+                savedRecipes.forEach((recipe, idx) => {
+                    const container = document.createElement('div');
+                    container.style.display = "flex";
+                    container.style.gap = "0";
+
+                    const link = document.createElement('a');
+                    link.href = recipe.url;
+                    link.target = "_blank";
+                    link.textContent = recipe.name;
+                    link.style.cssText = "text-decoration: none; font-size: 0.6rem; background: var(--hydrangea-soft); color: var(--navy); padding: 4px 10px; border: 1px solid var(--hydrangea-blue); margin: 2px;";
+                    
+                    const delBtn = document.createElement('button');
+                    delBtn.textContent = "×";
+                    delBtn.style.cssText = "padding: 0 5px; font-size: 0.7rem; border: 1px solid var(--hydrangea-blue); border-left: none; background: white; color: var(--navy); margin: 2px 2px 2px -2px; cursor: pointer;";
+                    delBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        savedRecipes.splice(idx, 1);
+                        localStorage.setItem('savedRecipes', JSON.stringify(savedRecipes));
+                        renderSavedRecipes();
+                        updateRecipeUI();
+                    };
+
+                    container.appendChild(link);
+                    container.appendChild(delBtn);
+                    list.appendChild(container);
+                });
+                section.style.display = 'block';
+            } else {
+                section.style.display = 'none';
+            }
+        }
+
+        function renderCookedMeals() {
+            const list = document.getElementById('cookedList');
+            const section = document.getElementById('cookedHistorySection');
+            list.innerHTML = '';
+            if (cookedMeals.length > 0) {
+                // Keep only the last 3 unique meals for display
+                const uniqueCooked = [...new Set(cookedMeals)].reverse().slice(0, 3);
+                uniqueCooked.forEach(meal => {
+                    const span = document.createElement('span');
+                    span.textContent = `✓ ${meal}`;
+                    span.style.cssText = "font-size: 0.6rem; background: var(--sea-salt); padding: 4px 8px; border: 1px solid #eee; color: var(--slate);";
+                    list.appendChild(span);
+                });
+                section.style.display = 'block';
+            } else {
+                section.style.display = 'none';
+            }
+        }
+
+        function updateRecipeUI() {
+            const recipe = recipeHistory[historyIndex];
+            document.getElementById('recipeName').textContent = recipe.name;
+            document.getElementById('recipeDesc').textContent = recipe.description;
+            document.getElementById('recipeCost').textContent = recipe.cost;
+            document.getElementById('recipeLink').href = recipe.url;
+            document.getElementById('backRecipeBtn').style.display = historyIndex > 0 ? 'inline-block' : 'none';
+            
+            // Highlight if already cooked
+            const isCooked = cookedMeals.includes(recipe.name);
+            document.getElementById('markCookedBtn').textContent = isCooked ? "Cooked Again" : "Mark as Cooked";
+            document.getElementById('markCookedBtn').style.opacity = isCooked ? "0.6" : "1";
+
+            // Update Save for Later button
+            const isSaved = savedRecipes.some(r => r.name === recipe.name);
+            document.getElementById('saveLaterBtn').textContent = isSaved ? "Saved ✓" : "Save for Later";
+            document.getElementById('saveLaterBtn').style.background = isSaved ? "var(--hydrangea-soft)" : "white";
+        }
+
+        function getNewRecipe() {
+            let nextRecipe;
+            do {
+                nextRecipe = dinnerRecipes[Math.floor(Math.random() * dinnerRecipes.length)];
+            } while (recipeHistory.length > 0 && nextRecipe.name === recipeHistory[historyIndex].name && dinnerRecipes.length > 1);
+            
+            recipeHistory = recipeHistory.slice(0, historyIndex + 1);
+            recipeHistory.push(nextRecipe);
+            historyIndex++;
+            updateRecipeUI();
+        }
+
+        document.getElementById('nextRecipeBtn').onclick = getNewRecipe;
+        document.getElementById('backRecipeBtn').onclick = function() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                updateRecipeUI();
+            }
+        };
+
+        document.getElementById('saveLaterBtn').onclick = function() {
+            const recipe = recipeHistory[historyIndex];
+            const index = savedRecipes.findIndex(r => r.name === recipe.name);
+            if (index === -1) {
+                savedRecipes.push({ name: recipe.name, url: recipe.url });
+                showToast("Recipe Saved!");
+            } else {
+                savedRecipes.splice(index, 1);
+                showToast("Removed from Saved");
+            }
+            localStorage.setItem('savedRecipes', JSON.stringify(savedRecipes));
+            renderSavedRecipes();
+            updateRecipeUI();
+        };
+
+        document.getElementById('markCookedBtn').onclick = function() {
+            const recipe = recipeHistory[historyIndex];
+            cookedMeals.push(recipe.name);
+            // Limit stored history to last 20
+            if (cookedMeals.length > 20) cookedMeals.shift();
+            localStorage.setItem('cookedMeals', JSON.stringify(cookedMeals));
+            showToast("Marked as Cooked!");
+            updateRecipeUI();
+            renderCookedMeals();
+        };
+
+        renderFavorites();
+        getDailyAffirmation();
+        updateGreeting();
+        renderCookedMeals();
+        renderSavedRecipes();
+        renderWater();
+        getNewRecipe();
+
+        // To-Do List Logic
+        let todoData = JSON.parse(localStorage.getItem('todoData')) || { date: new Date().toDateString(), items: [] };
+        
+        // Reset To-Do list if it's a new day
+        if (todoData.date !== new Date().toDateString()) {
+            todoData = { date: new Date().toDateString(), items: [] };
+            localStorage.setItem('todoData', JSON.stringify(todoData));
+        }
+        
+        let todos = todoData.items;
+        const todoList = document.getElementById('todoList');
+        const todoInput = document.getElementById('todoInput');
+        const addTodoBtn = document.getElementById('addTodoBtn');
+
+        function renderTodos() {
+            todoList.innerHTML = '';
+            if (todos.length === 0) {
+                todoList.innerHTML = '<p style="font-size: 0.75rem; color: #888; text-align: center;">Your list is empty. Add a task to start!</p>';
+                return;
+            }
+
+            todos.forEach((todo, index) => {
+                const item = document.createElement('div');
+                item.style.cssText = "display: flex; align-items: center; justify-content: space-between; padding: 10px; border-bottom: 1px solid #f9f9f9; background: white;";
+                
+                const leftSide = document.createElement('div');
+                leftSide.style.display = 'flex';
+                leftSide.style.alignItems = 'center';
+                leftSide.style.gap = '10px';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = todo.completed;
+                checkbox.onchange = () => toggleTodo(index);
+                
+                const text = document.createElement('span');
+                text.textContent = todo.text;
+                text.style.fontSize = '0.85rem';
+                text.style.color = todo.completed ? '#bbb' : 'var(--anchor-gray)';
+                text.style.textDecoration = todo.completed ? 'line-through' : 'none';
+
+                const delBtn = document.createElement('button');
+                delBtn.textContent = '×';
+                delBtn.style.cssText = "background: none; border: none; color: #ccc; cursor: pointer; font-size: 1.2rem; padding: 0 5px;";
+                delBtn.onclick = () => deleteTodo(index);
+
+                leftSide.appendChild(checkbox);
+                leftSide.appendChild(text);
+                item.appendChild(leftSide);
+                item.appendChild(delBtn);
+                todoList.appendChild(item);
+            });
+        }
+
+        function toggleTodo(index) {
+            todos[index].completed = !todos[index].completed;
+            saveAndRender();
+            if (todos.length > 0 && todos.every(t => t.completed)) {
+                confetti({
+                    particleCount: 150,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#1b365d', '#93aed2', '#fdf5e6']
+                });
+                
+                // Show Reward Modal and Clear List
+                setTimeout(() => {
+                    // Clear the list since all are done
+                    todos = [];
+                    saveAndRender();
+
+                    const rewards = [
+                        "A fancy coffee or tea from your favorite spot.",
+                        "15 minutes of uninterrupted reading time.",
+                        "A relaxing face mask or a long hot bath.",
+                        "Buying that one small item you've been eyeing.",
+                        "A favorite dessert or a piece of high-quality chocolate.",
+                        "A long walk without your phone.",
+                        "A fresh bouquet of flowers for your space.",
+                        "30 minutes of a show or movie you love.",
+                        "A cozy 20-minute power nap.",
+                        "Ordering your absolute favorite takeout for dinner."
+                    ];
+                    const randomReward = rewards[Math.floor(Math.random() * rewards.length)];
+                    document.getElementById('rewardText').textContent = randomReward;
+                    document.getElementById('rewardModal').style.display = 'flex';
+                }, 1000); // Small delay after confetti
+            }
+        }
+
+        function deleteTodo(index) {
+            todos.splice(index, 1);
+            saveAndRender();
+        }
+
+        function saveAndRender() {
+            todoData.items = todos;
+            localStorage.setItem('todoData', JSON.stringify(todoData));
+            renderTodos();
+        }
+
+        addTodoBtn.onclick = () => {
+            const val = todoInput.value.trim();
+            if (val) {
+                todos.push({ text: val, completed: false });
+                todoInput.value = '';
+                saveAndRender();
+            }
+        };
+
+        todoInput.onkeypress = (e) => { if (e.key === 'Enter') addTodoBtn.onclick(); };
+
+        renderTodos();
+    </script>
+</body>
+</html>
